@@ -109,9 +109,7 @@ function renderDashboard() {
       h('p', {}, 'Nenhum programa ativo. Crie a sua ficha atual em Programa para começar a registrar treinos. O programa definitivo será montado depois da sua avaliação individual.'),
       btn('Criar programa', () => go('#/programa'), 'primary')),
     open && card(h('h2', {}, 'Treino em andamento'), h('p', {}, `${open.dayName} — iniciado ${fmtDateLong(open.startedAt)}`), btn('Continuar treino', () => go('#/treino'), 'primary')),
-    prog && !open && card(h('h2', {}, 'Próxima sessão'), h('p', { class: 'big' }, nextDay?.name ?? '—'),
-      h('p', { class: 'muted small' }, `${prog.name} · ${nextDay?.items.length ?? 0} exercícios`),
-      nextDay && btn('Iniciar treino', () => startSession(prog, nextDay), 'primary')),
+    prog && !open && dayPicker(prog, nextDay),
     flags.length > 0 && card(h('h2', {}, 'Alertas do check-in'), h('ul', { class: 'flags' }, flags.map((f) => h('li', { class: f.level }, f.text)))),
     pain.length > 0 && card(h('h2', {}, 'Dor registrada recentemente'),
       h('ul', { class: 'flags' }, pain.map((p) => h('li', { class: p.level }, h('strong', {}, p.name), ` — ${p.text}`))),
@@ -139,6 +137,25 @@ function recentList(list) {
 const countDoneSets = (s) => s.entries.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000);
 const isoDaysAgo = (n) => { const d = daysAgo(n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+// Escolha do treino do dia: o próximo da sequência vem marcado, mas qualquer dia pode ser escolhido
+// (ex.: lesão na perna → fazer o treino de superiores no lugar do inferior).
+function dayPicker(prog, nextDay) {
+  if (!nextDay) return card(h('h2', {}, 'Treino de hoje'), h('p', { class: 'muted' }, 'O programa ativo não tem dias. Adicione dias em Programa.'));
+  let chosen = nextDay;
+  const info = h('p', { class: 'muted small' });
+  const startBtn = btn('', () => startSession(prog, chosen), 'primary');
+  const sync = () => {
+    info.textContent = `${chosen.items.length} exercícios` + (chosen.id === nextDay.id ? ' · próximo da sequência' : ` · fora da sequência (próximo seria ${nextDay.name})`);
+    startBtn.textContent = `Iniciar ${chosen.name}`;
+  };
+  const opts = h('div', { class: 'day-pick', role: 'radiogroup', 'aria-label': 'Escolha o treino de hoje' },
+    prog.days.map((d) => h('label', { class: 'chip' },
+      h('input', { type: 'radio', name: 'dayPick', value: d.id, checked: d.id === nextDay.id, onchange: () => { chosen = d; sync(); } }),
+      h('span', {}, d.name))));
+  sync();
+  return card(h('h2', {}, 'Treino de hoje'), opts, info, startBtn);
+}
 
 function nextProgramDay(prog) {
   if (!prog.days.length) return null;
@@ -196,7 +213,8 @@ function renderWorkout() {
 function renderSessionEditor(sess, { live }) {
   const persist = () => save('sessions', sess);
   const wrap = h('section', { class: 'page' },
-    h('div', { class: 'row between' }, h('h1', {}, sess.dayName), h('span', { class: 'muted small' }, fmtDateLong(sess.startedAt))));
+    h('div', { class: 'row between' }, h('h1', {}, sess.dayName), h('span', { class: 'muted small' }, fmtDateLong(sess.startedAt))),
+    live ? switchDayBtn(sess) : null);
 
   sess.entries.forEach((entry, ei) => {
     const plan = entry.plan ?? {};
@@ -254,6 +272,23 @@ function renderSessionEditor(sess, { live }) {
     wrap.append(h('div', { class: 'row gap' }, btn('Salvar e voltar', () => { toast('Alterações salvas'); go(`#/sessao/${sess.id}`); }, 'primary')));
   }
   return wrap;
+}
+
+// Trocar o treino já iniciado: sem séries concluídas troca direto; com séries, pede um segundo toque
+// porque o registro atual é descartado.
+function switchDayBtn(sess) {
+  const label = 'Trocar treino';
+  let armed = false, t;
+  const reset = () => { armed = false; b.textContent = label; b.classList.remove('armed', 'danger'); };
+  const b = btn(label, async () => {
+    const n = countDoneSets(sess); // contado no toque: as séries mudam sem redesenhar o cabeçalho
+    if (n && !armed) {
+      armed = true; b.textContent = `Descarta ${n} ${n === 1 ? 'série feita' : 'séries feitas'} — toque de novo`;
+      b.classList.add('armed', 'danger'); t = setTimeout(reset, 4000); return;
+    }
+    clearTimeout(t); await remove('sessions', sess.id); stopTimer(); toast('Escolha o outro treino'); go('#/treino');
+  }, 'ghost small');
+  return b;
 }
 
 const fmtRest = (sec) => (sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '–');
