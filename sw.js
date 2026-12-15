@@ -1,5 +1,5 @@
 // Service worker: cache do "app shell" para funcionar offline. Dados do usuário ficam no IndexedDB, nunca aqui.
-const VERSION = 'fitnessos-v2';
+const VERSION = 'fitnessos-v3';
 const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './js/db.js', './js/logic.js', './js/ui.js', './js/library.js', './js/templates.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 

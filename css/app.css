@@ -93,3 +93,5 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 @media (min-width: 900px) { main { padding: 24px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 main:focus, main:focus-visible { outline: none; }
+.day-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.day-pick .chip span { padding: 6px 10px; text-align: center; }
